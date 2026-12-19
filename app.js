@@ -6953,11 +6953,11 @@ const I18N_DICT = {
     nav_qac: "ត្រួតពិនិត្យគុណភាព QAC",
     nav_elab: "E-Lab & AI",
     nav_activities: "សកម្មភាព & ព័ត៌មាន",
-    nav_elibrary: "បណ្ណាល័យអេឡិចត្រូនិក",
-    nav_elibrary_title: "បណ្ណាល័យអេឡិចត្រូនិក",
-    desc_elibrary_hub: "ចូលទៅកាន់ប្រព័ន្ធបណ្ណាល័យអេឡិចត្រូនិក NTC Group E-Library ផ្ទាល់",
+    nav_elibrary: "បណ្ណាល័យឌីជីថល",
+    nav_elibrary_title: "បណ្ណាល័យឌីជីថល",
+    desc_elibrary_hub: "ចូលទៅកាន់ប្រព័ន្ធបណ្ណាល័យឌីជីថល (SPS Library & MOEYS Library)",
     elib_badge: "📚 បណ្ណាល័យឌីជីថល • Google Drive E-Library",
-    elib_title: "បណ្ណាល័យអេឡិចត្រូនិក",
+    elib_title: "បណ្ណាល័យឌីជីថល",
     elib_desc: "ឃ្លាំងផ្ទុកឯកសារមេរៀន សៀវភៅពុម្ពក្រសួងអប់រំ កម្រងវិញ្ញាសាប្រឡងបាក់ឌុប-ឌីប្លូម កម្មវិធីភាសាអង់គ្លេស GEP និងឯកសារជំនួយស្មារតីគ្រប់កម្រិតថ្នាក់នៃសាលារៀនសុវណ្ណភូមិទី២៥ ទីតាំងខេត្តតាកែវ។",
     btn_open_drive_main: "បើកមើលក្នុង Google Drive",
     btn_copy_drive_link: "ចម្លងតំណភ្ជាប់ (Copy Link)",
@@ -7170,11 +7170,11 @@ const I18N_DICT = {
     nav_qac: "QAC Checklist",
     nav_elab: "E-Lab & AI",
     nav_activities: "Activities & News",
-    nav_elibrary: "E-Library",
-    nav_elibrary_title: "Digital E-Library",
-    desc_elibrary_hub: "Access the NTC Group E-Library digital portal directly",
+    nav_elibrary: "Digital Library",
+    nav_elibrary_title: "Digital Library",
+    desc_elibrary_hub: "Access SPS Library & MOEYS Library digital portals directly",
     elib_badge: "📚 Digital Library • Google Drive E-Library",
-    elib_title: "Digital E-Library",
+    elib_title: "Digital Library",
     elib_desc: "The digital repository for curriculum textbooks, national examination past papers, GEP English resources, and academic study guides of Sovannaphumi School 25, Takeo Campus.",
     btn_open_drive_main: "Open in Google Drive",
     btn_copy_drive_link: "Copy Link",
@@ -11738,3 +11738,16 @@ window.requestPpsNotificationPermission = async function() {
   const perm = await Notification.requestPermission();
   return perm === 'granted';
 };
+
+window.toggleLibraryDropdown = function(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const dd = document.getElementById('nav-library-dropdown');
+  if (dd) dd.classList.toggle('open');
+};
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', function(e) {
+    const dd = document.getElementById('nav-library-dropdown');
+    if (dd && !dd.contains(e.target)) dd.classList.remove('open');
+  });
+}

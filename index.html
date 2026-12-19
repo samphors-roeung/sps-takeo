@@ -143,7 +143,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
     
-    <link rel="stylesheet" href="style.css?v=8.3.0">
+    <link rel="stylesheet" href="style.css?v=8.3.9">
 
     <!-- Global Inline Modal Controller (Guaranteed to work even if external scripts are cached) -->
     <script>
@@ -280,7 +280,27 @@
             <button onclick="navigateTo('DocInOut')" data-page="DocInOut" class="nav-link" data-i18n="nav_docs"><i class="fa-solid fa-lock" style="font-size: 0.72rem; opacity: 0.65; margin-right: 4px;"></i> <span>Document In & Out</span></button>
             <button onclick="navigateTo('QAC')" data-page="QAC" class="nav-link" data-i18n="nav_qac"><i class="fa-solid fa-lock" style="font-size: 0.72rem; opacity: 0.65; margin-right: 4px;"></i> <span>QAC CL</span></button>
             <button onclick="navigateTo('ELab')" data-page="ELab" class="nav-link" data-i18n="nav_elab">E-Lab & AI</button>
-            <a href="https://system.ntcgroup.com.kh:8443/login.php" target="_blank" rel="noopener noreferrer" class="nav-link" data-i18n="nav_elibrary" style="display: inline-flex; align-items: center; text-decoration: none;">បណ្ណាល័យអេឡិចត្រូនិក</a>
+            <div class="nav-dropdown" id="nav-library-dropdown">
+                <button type="button" class="nav-link nav-dropdown-toggle" onclick="toggleLibraryDropdown(event)">
+                    <span data-i18n="nav_elibrary">បណ្ណាល័យឌីជីថល</span> <i class="fa-solid fa-chevron-down" style="font-size: 0.65rem; margin-left: 3px; opacity: 0.75;"></i>
+                </button>
+                <div class="nav-dropdown-menu" id="nav-library-menu">
+                    <a href="https://system.ntcgroup.com.kh:8443/home" target="_blank" rel="noopener noreferrer" class="nav-dropdown-item">
+                        <i class="fa-solid fa-book-open-reader" style="color: #0071ba;"></i>
+                        <div>
+                            <div style="font-weight: 700;">SPS Library</div>
+                            <div style="font-size: 0.72rem; opacity: 0.75;">NTC Group E-Library</div>
+                        </div>
+                    </a>
+                    <a href="https://moeysedtech.fedrupp.org/library/?fbclid=IwY2xjawWTAZpleHRuA2FlbQIxMABwZG9mBWJyaWQRMU1HUzU5eU03V0RFVW14VkJzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfuCA6yNw79PWtjF7vlvaYwVwxpslmXw2MXHE2hXsD6PcwWe3gET9-E_I08sU_aem_gvvcl2K3YxmZtKYfZeKh8A" target="_blank" rel="noopener noreferrer" class="nav-dropdown-item">
+                        <i class="fa-solid fa-landmark" style="color: #059669;"></i>
+                        <div>
+                            <div style="font-weight: 700;">MOEYS Library</div>
+                            <div style="font-size: 0.72rem; opacity: 0.75;">បណ្ណាល័យឌីជីថលក្រសួងអប់រំ</div>
+                        </div>
+                    </a>
+                </div>
+            </div>
             <button onclick="navigateTo('Activities')" data-page="Activities" class="nav-link" data-i18n="nav_activities">Activities</button>
             <button onclick="handleNavbarAdminClick()" class="nav-link mobile-admin-link" style="color: #0071ba; font-weight: 700;">
                 <i class="fa-solid fa-shield-halved"></i> <span>Admin Portal</span>
@@ -409,18 +429,18 @@
                     </div>
 
                     <div class="quick-shortcuts-grid">
-                        <!-- 0. E-Library (NTC Group Direct) -->
-                        <a href="https://system.ntcgroup.com.kh:8443/login.php" class="quick-shortcut-card card-teal" role="button" tabindex="0" style="text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between;">
+                        <!-- 0. Digital Library (SPS & MOEYS) -->
+                        <a href="https://system.ntcgroup.com.kh:8443/home" target="_blank" rel="noopener noreferrer" class="quick-shortcut-card card-teal" role="button" tabindex="0" style="text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between;">
                             <div class="shortcut-card-top">
                                 <div class="shortcut-icon-wrap icon-teal">
                                     <span class="shortcut-emoji">📚</span>
                                 </div>
-                                <span class="shortcut-tag tag-teal" data-i18n="tag_elib">E-Library</span>
+                                <span class="shortcut-tag tag-teal" data-i18n="tag_elib">Digital Library</span>
                             </div>
                             <div class="shortcut-card-body">
-                                <h4 class="shortcut-card-title" data-i18n="nav_elibrary_title">បណ្ណាល័យអេឡិចត្រូនិក</h4>
+                                <h4 class="shortcut-card-title" data-i18n="nav_elibrary_title">បណ្ណាល័យឌីជីថល</h4>
                                 <p class="shortcut-card-desc" data-i18n="desc_elibrary_hub">
-                                    ចូលទៅកាន់ប្រព័ន្ធបណ្ណាល័យអេឡិចត្រូនិក NTC Group E-Library ផ្ទាល់
+                                    ចូលទៅកាន់ប្រព័ន្ធបណ្ណាល័យឌីជីថល (SPS Library &amp; MOEYS Library)
                                 </p>
                             </div>
                             <div class="shortcut-card-footer">
@@ -2198,6 +2218,6 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
-    <script src="app.js?v=8.3.7"></script>
+    <script src="app.js?v=8.3.9"></script>
 </body>
 </html>

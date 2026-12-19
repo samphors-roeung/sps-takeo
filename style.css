@@ -131,6 +131,83 @@ h1, h2, h3, h4, h5, h6, .nav-link, .stat-title, .news-card-title, .dept-card-tit
   font-weight: 700;
 }
 
+/* Navbar Dropdown Submenu (Digital Library) */
+.nav-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.nav-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 245px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  padding: 6px;
+  z-index: 1200;
+  flex-direction: column;
+  gap: 4px;
+}
+.nav-dropdown.open .nav-dropdown-menu {
+  display: flex;
+}
+@media (min-width: 901px) {
+  .nav-dropdown:hover .nav-dropdown-menu {
+    display: flex;
+  }
+}
+.nav-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: #1e293b;
+  font-size: 0.84rem;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.nav-dropdown-item:hover {
+  background: #f0f9ff;
+  color: #0071ba;
+}
+.nav-dropdown-item i {
+  font-size: 1.05rem;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+body.dark-theme .nav-dropdown-menu {
+  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+body.dark-theme .nav-dropdown-item {
+  color: #f1f5f9;
+}
+body.dark-theme .nav-dropdown-item:hover {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+}
+@media (max-width: 900px) {
+  .nav-dropdown {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .nav-dropdown-menu {
+    position: static;
+    box-shadow: none;
+    border: none;
+    background: rgba(0, 113, 186, 0.05);
+    margin-top: 4px;
+    padding-left: 10px;
+  }
+}
+
 .nav-right { 
   display: flex; 
   align-items: center; 
