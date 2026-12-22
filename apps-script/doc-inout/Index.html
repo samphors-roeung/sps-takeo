@@ -107,13 +107,16 @@
                                 <button type="button" class="type-pill" data-type="Out" onclick="setTypeFilter('Out', this)">📤 Out</button>
                             </div>
                             <div class="toolbar-right-controls">
+                                <select id="yearFilter" class="doc-sort-select" onchange="onSortOrFilterChange()" title="ជ្រើសរើសឆ្នាំ">
+                                    <option value="All">📅 ឆ្នាំទាំងអស់ (All Years)</option>
+                                </select>
                                 <select id="sortSelect" class="doc-sort-select" onchange="onSortOrFilterChange()" title="តម្រៀបតាម">
                                     <option value="date_desc">📅 ថ្មីបំផុត (Date ↓)</option>
                                     <option value="date_asc">📅 ចាស់បំផុត (Date ↑)</option>
                                     <option value="did_asc">🔤 DID (A → Z)</option>
                                     <option value="did_desc">🔤 DID (Z → A)</option>
                                 </select>
-                                <input type="text" id="searchInput" placeholder="Search DID or Name..." class="doc-search-input">
+                                <input type="text" id="searchInput" placeholder="Search DID, Name or Year..." class="doc-search-input">
                             </div>
                         </div>
                     </div>

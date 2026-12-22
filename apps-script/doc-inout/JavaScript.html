@@ -98,6 +98,7 @@
         const tbody = document.getElementById('doc-table-body');
         const searchInput = document.getElementById('searchInput');
         const sortSelect = document.getElementById('sortSelect');
+        const yearFilter = document.getElementById('yearFilter');
         const docForm = document.getElementById('doc-form');
         const addModal = document.getElementById('addDocModal');
         const editForm = document.getElementById('edit-doc-form');
@@ -134,11 +135,29 @@
             tbody.innerHTML = rows;
         }
 
+        function getDocYear(dateStr) {
+            if (!dateStr) return '';
+            const m = String(dateStr).match(/\b(19\d{2}|20\d{2})\b/);
+            if (m) return m[1];
+            const dt = new Date(dateStr);
+            return !isNaN(dt.getTime()) ? String(dt.getFullYear()) : '';
+        }
+
+        function populateYearFilter() {
+            if (!yearFilter) return;
+            const prev = yearFilter.value || 'All';
+            const years = [...new Set(documents.map(d => getDocYear(d.date)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+            yearFilter.innerHTML = '<option value="All">📅 ឆ្នាំទាំងអស់ (All Years)</option>' +
+                years.map(y => `<option value="${y}">📅 ឆ្នាំ ${y}</option>`).join('');
+            if (years.includes(prev)) yearFilter.value = prev;
+        }
+
         function loadDocuments() {
             showSkeletonLoader();
             google.script.run
                 .withSuccessHandler((data) => {
                     documents = Array.isArray(data) ? data : [];
+                    populateYearFilter();
                     currentPage = 1;
                     renderTable();
                 })
@@ -238,15 +257,22 @@
         function renderTable() {
             const searchQ = (searchInput.value || '').toLowerCase();
             const sortBy = sortSelect ? sortSelect.value : 'date_desc';
+            const selectedYear = yearFilter ? yearFilter.value : 'All';
 
-            // All docs in selected department (for KPI cards)
-            const deptDocs = documents.filter(d => currentFilter === 'All' ? true : d.dept === currentFilter);
+            // All docs in selected department & year (for KPI cards)
+            const deptDocs = documents.filter(d => {
+                const matchDept = currentFilter === 'All' ? true : d.dept === currentFilter;
+                const matchYear = selectedYear === 'All' ? true : getDocYear(d.date) === selectedYear;
+                return matchDept && matchYear;
+            });
             updateCounts(deptDocs);
 
-            // Apply Type filter & Search filter
+            // Apply Type filter & Search filter (supports DID, Name, or Date/Year)
             const filtered = deptDocs.filter(d => {
                 const matchType = currentTypeFilter === 'All' ? true : d.type === currentTypeFilter;
-                const matchSearch = (d.name || '').toLowerCase().includes(searchQ) || (d.id || '').toLowerCase().includes(searchQ);
+                const matchSearch = (d.name || '').toLowerCase().includes(searchQ) ||
+                    (d.id || '').toLowerCase().includes(searchQ) ||
+                    (d.date || '').toLowerCase().includes(searchQ);
                 return matchType && matchSearch;
             });
 
