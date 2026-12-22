@@ -12,6 +12,7 @@
             const addBtn = document.getElementById('add-doc-btn');
             const roleBadge = document.getElementById('role-status-badge');
             const trashBtn = document.getElementById('trash-btn');
+            const tgBtn = document.getElementById('telegram-btn');
             const bulkDelBtn = document.getElementById('bulk-delete-btn');
             if (USER_ROLE === 'Admin') {
                 if (loginBtn) {
@@ -20,6 +21,7 @@
                 }
                 if (addBtn) addBtn.style.display = 'inline-block';
                 if (trashBtn) trashBtn.style.display = 'inline-flex';
+                if (tgBtn) tgBtn.style.display = 'inline-flex';
                 if (bulkDelBtn) bulkDelBtn.style.display = 'inline-block';
                 if (roleBadge) {
                     roleBadge.className = 'role-pill role-admin';
@@ -33,6 +35,7 @@
                 }
                 if (addBtn) addBtn.style.display = 'none';
                 if (trashBtn) trashBtn.style.display = 'none';
+                if (tgBtn) tgBtn.style.display = 'none';
                 if (bulkDelBtn) bulkDelBtn.style.display = 'none';
                 if (roleBadge) {
                     roleBadge.className = 'role-pill role-user';
@@ -107,6 +110,7 @@
         const sortSelect = document.getElementById('sortSelect');
         const yearFilter = document.getElementById('yearFilter');
         const monthFilter = document.getElementById('monthFilter');
+        const statusFilter = document.getElementById('statusFilter');
         const selectedDocIds = new Set();
         const docForm = document.getElementById('doc-form');
         const addModal = document.getElementById('addDocModal');
@@ -209,11 +213,43 @@
             });
         }
 
+        window.filterByKPI = function(mode) {
+            document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-active'));
+            const cardEl = document.getElementById(`kpi-card-${mode}`);
+            if (cardEl) cardEl.classList.add('kpi-active');
+
+            if (mode === 'total') {
+                currentTypeFilter = 'All';
+                if (yearFilter) yearFilter.value = 'All';
+                if (monthFilter) monthFilter.value = 'All';
+            } else if (mode === 'in') {
+                currentTypeFilter = 'In';
+            } else if (mode === 'out') {
+                currentTypeFilter = 'Out';
+            } else if (mode === 'month') {
+                currentTypeFilter = 'All';
+                const now = new Date();
+                const curY = String(now.getFullYear());
+                const curM = String(now.getMonth() + 1).padStart(2, '0');
+                if (yearFilter) yearFilter.value = curY;
+                if (monthFilter) monthFilter.value = curM;
+            }
+            document.querySelectorAll('#type-filter-pills .type-pill').forEach(p => {
+                p.classList.toggle('active', p.dataset.type === currentTypeFilter);
+            });
+            currentPage = 1;
+            renderTable();
+        };
+
         window.setTypeFilter = function(typeVal, btn) {
             currentTypeFilter = typeVal || 'All';
             currentPage = 1;
             document.querySelectorAll('#type-filter-pills .type-pill').forEach(p => p.classList.remove('active'));
             if (btn) btn.classList.add('active');
+            document.querySelectorAll('.kpi-card').forEach(c => c.classList.remove('kpi-active'));
+            const kpiId = currentTypeFilter === 'In' ? 'kpi-card-in' : (currentTypeFilter === 'Out' ? 'kpi-card-out' : 'kpi-card-total');
+            const card = document.getElementById(kpiId);
+            if (card) card.classList.add('kpi-active');
             renderTable();
         };
 
@@ -322,13 +358,16 @@
             });
             updateCounts(deptDocs);
 
-            // Apply Type filter & Search filter (supports DID, Name, or Date/Year)
+            // Apply Type filter, Status filter & Search filter (supports DID, Name, or Date/Year)
+            const selectedStatus = statusFilter ? statusFilter.value : 'All';
             const filtered = deptDocs.filter(d => {
+                const docStatus = d.status || 'Pending';
                 const matchType = currentTypeFilter === 'All' ? true : d.type === currentTypeFilter;
+                const matchStatus = selectedStatus === 'All' ? true : docStatus === selectedStatus;
                 const matchSearch = (d.name || '').toLowerCase().includes(searchQ) ||
                     (d.id || '').toLowerCase().includes(searchQ) ||
                     (d.date || '').toLowerCase().includes(searchQ);
-                return matchType && matchSearch;
+                return matchType && matchStatus && matchSearch;
             });
 
             // Apply Sort
@@ -350,7 +389,7 @@
                     : '';
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="7" style="padding:0;">
+                        <td colspan="8" style="padding:0;">
                             <div class="empty-state-box">
                                 <div class="empty-state-icon">📂</div>
                                 <h4>មិនទាន់មានឯកសារក្នុងផ្នែកនេះទេ</h4>
@@ -382,6 +421,11 @@
                     if (!e.target.closest('.action-btn') && !e.target.closest('input[type="checkbox"]')) previewDoc(doc.id);
                 };
 
+                const st = doc.status || 'Pending';
+                const stClass = st === 'Approved' ? 'status-approved' : (st === 'Rejected' ? 'status-rejected' : 'status-pending');
+                const stIcon = st === 'Approved' ? '✅' : (st === 'Rejected' ? '❌' : '⏳');
+                const stTitle = doc.approvedBy ? `អនុម័តដោយ៖ ${doc.approvedBy}` : st;
+
                 tr.innerHTML = `
                     <td style="text-align:center;" onclick="event.stopPropagation()">
                         <input type="checkbox" class="doc-row-check" ${isChecked ? 'checked' : ''} onchange="toggleRowSelect('${doc.id}', this.checked)">
@@ -391,9 +435,11 @@
                     <td style="white-space: nowrap;">${doc.date}</td>
                     <td><span class="type-badge ${badgeClass}">${doc.type}</span></td>
                     <td><span class="dept-badge">${doc.dept}</span></td>
+                    <td><span class="status-badge ${stClass}" title="${stTitle}">${stIcon} ${st}</span></td>
                     <td>
                         <div class="action-btns">
                             <button class="action-btn preview-btn" data-tooltip="មើល" title="មើល (View)" onclick="previewDoc('${doc.id}')">👁️</button>
+                            ${(USER_ROLE === 'Admin' && st !== 'Approved') ? `<button class="action-btn approve-btn" data-tooltip="អនុម័ត" title="អនុម័ត (Approve)" onclick="quickApproveDoc('${doc.id}')">✅</button>` : ''}
                             ${USER_ROLE === 'Admin' ? `<button class="action-btn edit-btn" data-tooltip="កែសម្រួល" title="កែសម្រួល (Edit)" onclick="editDoc('${doc.id}')">✏️</button>` : ''}
                             <button class="action-btn download-btn" data-tooltip="ទាញយក" title="ទាញយក (Download)" onclick="downloadDoc('${doc.id}')">⬇️</button>
                             ${USER_ROLE === 'Admin' ? `<button class="action-btn delete-btn" data-tooltip="លុប" title="លុប (Delete)" onclick="deleteDoc('${doc.id}', '${doc.fileId}')">🗑️</button>` : ''}
@@ -443,7 +489,11 @@
             }
             const inCount = list.filter(d => d.type === 'In').length;
             const outCount = list.filter(d => d.type === 'Out').length;
-            const rowsHtml = list.map((d, idx) => `
+            const rowsHtml = list.map((d, idx) => {
+                const qrHtml = d.fileUrl
+                    ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=48x48&data=${encodeURIComponent(d.fileUrl)}" width="42" height="42" alt="QR">`
+                    : '<span style="color:#94a3b8;font-size:11px;">-</span>';
+                return `
                 <tr>
                     <td style="text-align:center;">${idx + 1}</td>
                     <td style="font-weight:700;color:#004b99;white-space:nowrap;">${d.id}</td>
@@ -451,7 +501,10 @@
                     <td style="white-space:nowrap;">${d.date}</td>
                     <td style="text-align:center;">${d.type}</td>
                     <td>${d.dept}</td>
-                </tr>`).join('');
+                    <td style="text-align:center;">${d.status || 'Pending'}</td>
+                    <td style="text-align:center;">${qrHtml}</td>
+                </tr>`;
+            }).join('');
             const w = window.open('', '_blank', 'width=960,height=720');
             w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>SPS Document Report</title>
                 <style>
@@ -476,7 +529,7 @@
                     <span>សរុប៖ <strong>${list.length}</strong> | ចូល (In)៖ <strong>${inCount}</strong> | ចេញ (Out)៖ <strong>${outCount}</strong></span>
                     <span>កាលបរិច្ឆេទបោះពុម្ព៖ ${new Date().toLocaleDateString()}</span>
                 </div>
-                <table><thead><tr><th style="width:40px;text-align:center;">ល.រ</th><th>DID</th><th>ឈ្មោះឯកសារ</th><th>កាលបរិច្ឆេទ</th><th style="text-align:center;">ប្រភេទ</th><th>ផ្នែក</th></tr></thead>
+                <table><thead><tr><th style="width:40px;text-align:center;">ល.រ</th><th>DID</th><th>ឈ្មោះឯកសារ</th><th>កាលបរិច្ឆេទ</th><th style="text-align:center;">ប្រភេទ</th><th>ផ្នែក</th><th style="text-align:center;">ស្ថានភាព</th><th style="text-align:center;">QR File</th></tr></thead>
                 <tbody>${rowsHtml}</tbody></table>
                 <div class="sign"><div>ថ្ងៃទី........ ខែ........ ឆ្នាំ២០២....<br><strong>អ្នករៀបចំរបាយការណ៍</strong></div></div>
                 <script>window.onload = function(){ window.print(); };<\/script>
@@ -657,7 +710,9 @@
                 name: document.getElementById('docName').value,
                 date: document.getElementById('docDate').value,
                 type: document.getElementById('docType').value,
-                department: document.getElementById('docDepartment').value
+                department: document.getElementById('docDepartment').value,
+                status: document.getElementById('docStatus') ? document.getElementById('docStatus').value : 'Pending',
+                approvedBy: document.getElementById('docApprovedBy') ? document.getElementById('docApprovedBy').value : ''
             };
 
             if (file) {
@@ -704,9 +759,106 @@
 
         editForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            alert('Edit function is mock for now. Requires a separate processUpdate backend function.');
-            closeEditModal();
+            const fileInput = document.getElementById('edit-docFile');
+            const file = fileInput.files.length > 0 ? fileInput.files[0] : null;
+            const payload = {
+                originalId: document.getElementById('edit-original-id').value,
+                id: document.getElementById('edit-docId').value,
+                name: document.getElementById('edit-docName').value,
+                date: document.getElementById('edit-docDate').value,
+                type: document.getElementById('edit-docType').value,
+                department: document.getElementById('edit-docDepartment').value,
+                status: document.getElementById('edit-docStatus') ? document.getElementById('edit-docStatus').value : 'Pending',
+                approvedBy: document.getElementById('edit-docApprovedBy') ? document.getElementById('edit-docApprovedBy').value : ''
+            };
+
+            const sendUpdate = () => {
+                showToast('កំពុងរក្សាទុកការកែប្រែ...');
+                google.script.run
+                    .withSuccessHandler((res) => {
+                        if (res.success) {
+                            showToast(res.message);
+                            loadDocuments();
+                            closeEditModal();
+                        } else {
+                            alert(res.message);
+                        }
+                    })
+                    .withFailureHandler((err) => alert('Update failed: ' + err.message))
+                    .updateDocument(payload, ADMIN_PASS);
+            };
+
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    payload.base64Data = ev.target.result;
+                    payload.fileName = file.name;
+                    payload.mimeType = file.type;
+                    sendUpdate();
+                };
+                reader.readAsDataURL(file);
+            } else {
+                sendUpdate();
+            }
         });
+
+        window.quickApproveDoc = function(id) {
+            if (USER_ROLE !== 'Admin') return;
+            const approver = prompt('បញ្ជាក់អ្នកអនុម័ត (ឧ. School Principal ឬ Department Head):', 'School Principal');
+            if (approver === null) return;
+            showToast('កំពុងអនុម័ត...');
+            google.script.run
+                .withSuccessHandler((res) => {
+                    if (res.success) {
+                        showToast(res.message);
+                        loadDocuments();
+                    } else alert(res.message);
+                })
+                .withFailureHandler((err) => alert('Error: ' + err.message))
+                .updateDocumentStatus(id, 'Approved', approver.trim() || 'School Principal', ADMIN_PASS);
+        };
+
+        window.openTelegramModal = function() {
+            const modal = document.getElementById('telegramModal');
+            if (!modal) return;
+            modal.classList.add('active');
+            google.script.run
+                .withSuccessHandler((cfg) => {
+                    if (cfg) {
+                        document.getElementById('tg-chat-id').value = cfg.chatId || '';
+                        document.getElementById('tg-bot-token').value = '';
+                        document.getElementById('tg-token-hint').innerText = cfg.configured
+                            ? `បានរក្សាទុក Token រួចហើយ (${cfg.tokenMasked}) — ទុកទទេបើមិនប្តូរ`
+                            : 'មិនទាន់បានកំណត់ Bot Token ទេ';
+                    }
+                })
+                .getTelegramConfig(ADMIN_PASS);
+        };
+
+        window.closeTelegramModal = function() {
+            const modal = document.getElementById('telegramModal');
+            if (modal) modal.classList.remove('active');
+        };
+
+        window.saveTelegramSettings = function(e, sendTest) {
+            if (e) e.preventDefault();
+            const token = document.getElementById('tg-bot-token').value;
+            const chatId = document.getElementById('tg-chat-id').value;
+            if (!chatId.trim()) {
+                alert('សូមបញ្ចូល Telegram Chat ID!');
+                return;
+            }
+            showToast(sendTest ? 'កំពុងរក្សាទុក និងតេស្តផ្ញើ...' : 'កំពុងរក្សាទុក...');
+            google.script.run
+                .withSuccessHandler((res) => {
+                    if (res.success) {
+                        showToast(res.message);
+                        if (!sendTest) closeTelegramModal();
+                    } else alert(res.message);
+                })
+                .withFailureHandler((err) => alert('Error: ' + err.message))
+                .saveTelegramConfig(token, chatId, !!sendTest, ADMIN_PASS);
+        };
 
         const previewModal = document.getElementById('previewDocModal');
         let currentPreviewId = null;
@@ -756,6 +908,18 @@
             if (e.target === previewModal) closePreviewModal();
         });
 
+        function toInputDate(dateStr) {
+            if (!dateStr) return '';
+            const dt = new Date(dateStr);
+            if (!isNaN(dt.getTime())) {
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const d = String(dt.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            return '';
+        }
+
         window.editDoc = function (id) {
             const doc = documents.find(d => d.id === id);
             if (doc) {
@@ -763,8 +927,10 @@
                 document.getElementById('edit-docId').value = doc.id;
                 document.getElementById('edit-docName').value = doc.name;
                 document.getElementById('edit-docType').value = doc.type;
-                document.getElementById('edit-docDate').value = doc.date;
+                document.getElementById('edit-docDate').value = toInputDate(doc.date);
                 document.getElementById('edit-docDepartment').value = doc.dept;
+                if (document.getElementById('edit-docStatus')) document.getElementById('edit-docStatus').value = doc.status || 'Pending';
+                if (document.getElementById('edit-docApprovedBy')) document.getElementById('edit-docApprovedBy').value = doc.approvedBy || '';
                 document.getElementById('edit-docFile').value = '';
                 document.getElementById('editDocModal').classList.add('active');
             }

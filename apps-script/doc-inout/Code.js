@@ -123,7 +123,9 @@ function processDocumentUpload(docData, pass) {
     const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
     const formattedId = formatDID(docData.id, docData.department);
     
-    // Format: [DID, Name, Date, Type, Department, FileUrl, FileId]
+    // Format: [DID, Name, Date, Type, Department, FileUrl, FileId, Status, ApprovedBy]
+    const statusVal = docData.status || 'Pending';
+    const approvedByVal = docData.approvedBy || '';
     sheet.appendRow([
       formattedId, 
       docData.name, 
@@ -131,8 +133,11 @@ function processDocumentUpload(docData, pass) {
       docData.type, 
       docData.department, 
       fileUrl, 
-      fileId
+      fileId,
+      statusVal,
+      approvedByVal
     ]);
+    sendTelegramAlert('📥 <b>ឯកសារថ្មី (New Document)</b>\n• DID: <code>' + formattedId + '</code>\n• ឈ្មោះ: ' + docData.name + '\n• ប្រភេទ: ' + docData.type + ' (' + docData.department + ')\n• ថ្ងៃខែ: ' + docData.date + '\n• ស្ថានភាព: ' + statusVal + (fileUrl ? '\n• ឯកសារ: ' + fileUrl : ''));
   } catch (err) {
     throw new Error('File saved to Drive, but failed to record in Google Sheet: ' + err.message);
   }
@@ -143,6 +148,136 @@ function processDocumentUpload(docData, pass) {
     fileId: fileId,
     message: 'Document successfully saved to the ' + docData.department + ' folder.'
   };
+}
+
+function updateDocument(docData, pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') {
+    throw new Error('Permission denied: Only Admins can update documents.');
+  }
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+    const data = sheet.getDataRange().getValues();
+    const targetId = docData.originalId || docData.id;
+
+    for (let i = 1; i < data.length; i++) {
+      let currentId = data[i][0].toString();
+      let formattedCurrentId = formatDID(currentId, data[i][4]);
+      if (currentId === targetId || formattedCurrentId === targetId) {
+        let fileUrl = data[i][5] ? data[i][5].toString() : '';
+        let fileId = data[i][6] ? data[i][6].toString() : '';
+
+        if (docData.base64Data) {
+          const folderId = FOLDER_MAP[docData.department];
+          if (!folderId) throw new Error('Folder not found for ' + docData.department);
+          if (fileId) {
+            try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) {}
+          }
+          const folder = DriveApp.getFolderById(folderId);
+          const rawData = docData.base64Data.split(',')[1];
+          const blob = Utilities.newBlob(Utilities.base64Decode(rawData), docData.mimeType, docData.fileName);
+          const file = folder.createFile(blob);
+          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          fileUrl = file.getUrl();
+          fileId = file.getId();
+        }
+
+        const formattedId = formatDID(docData.id, docData.department);
+        const statusVal = docData.status || (data[i][7] ? data[i][7].toString() : 'Pending');
+        const approvedByVal = (docData.approvedBy !== undefined) ? docData.approvedBy : (data[i][8] ? data[i][8].toString() : '');
+
+        sheet.getRange(i + 1, 1, 1, 9).setValues([[
+          formattedId,
+          docData.name,
+          docData.date,
+          docData.type,
+          docData.department,
+          fileUrl,
+          fileId,
+          statusVal,
+          approvedByVal
+        ]]);
+
+        sendTelegramAlert('✏️ <b>កែសម្រួលឯកសារ (Updated)</b>\n• DID: <code>' + formattedId + '</code>\n• ឈ្មោះ: ' + docData.name + '\n• ស្ថានភាព: ' + statusVal + (approvedByVal ? ' (' + approvedByVal + ')' : ''));
+        return { success: true, message: 'Document updated successfully!' };
+      }
+    }
+    return { success: false, message: 'Document not found.' };
+  } catch (e) {
+    return { success: false, message: 'Update failed: ' + e.message };
+  }
+}
+
+function updateDocumentStatus(docId, status, approvedBy, pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') {
+    throw new Error('Permission denied.');
+  }
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      let currentId = data[i][0].toString();
+      let formattedCurrentId = formatDID(currentId, data[i][4]);
+      if (currentId === docId || formattedCurrentId === docId) {
+        sheet.getRange(i + 1, 8, 1, 2).setValues([[status, approvedBy || '']]);
+        sendTelegramAlert('✅ <b>បច្ចុប្បន្នភាពស្ថានភាពឯកសារ</b>\n• DID: <code>' + formattedCurrentId + '</code>\n• ឈ្មោះ: ' + data[i][1] + '\n• ស្ថានភាព: <b>' + status + '</b>' + (approvedBy ? '\n• អនុម័តដោយ: ' + approvedBy : ''));
+        return { success: true, message: 'Status updated to ' + status };
+      }
+    }
+    return { success: false, message: 'Document not found.' };
+  } catch (e) {
+    return { success: false, message: 'Error: ' + e.message };
+  }
+}
+
+function sendTelegramAlert(message) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const token = props.getProperty('TELEGRAM_BOT_TOKEN');
+    const chatId = props.getProperty('TELEGRAM_CHAT_ID');
+    if (!token || !chatId) return false;
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        chat_id: chatId,
+        text: message,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+      }),
+      muteHttpExceptions: true
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getTelegramConfig(pass) {
+  if (getUserRole(pass) !== 'Admin') return { configured: false };
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('TELEGRAM_BOT_TOKEN') || '';
+  const chatId = props.getProperty('TELEGRAM_CHAT_ID') || '';
+  return {
+    configured: !!(token && chatId),
+    chatId: chatId,
+    tokenMasked: token ? (token.slice(0, 6) + '••••••' + token.slice(-4)) : ''
+  };
+}
+
+function saveTelegramConfig(botToken, chatId, sendTest, pass) {
+  if (getUserRole(pass) !== 'Admin') throw new Error('Permission denied.');
+  const props = PropertiesService.getScriptProperties();
+  if (botToken && botToken.trim()) props.setProperty('TELEGRAM_BOT_TOKEN', botToken.trim());
+  if (chatId !== undefined) props.setProperty('TELEGRAM_CHAT_ID', String(chatId).trim());
+  if (sendTest) {
+    const ok = sendTelegramAlert('🔔 <b>តេស្តការជូនដំណឹង Telegram</b>\nប្រព័ន្ធឯកសារចេញ-ចូល (Sovannaphumi School 25) ត្រូវបានភ្ជាប់ជោគជ័យ!');
+    if (!ok) return { success: false, message: 'Saved, but test message failed. Check Bot Token & Chat ID.' };
+  }
+  return { success: true, message: 'Telegram settings saved!' };
 }
 
 function getDocuments() {
@@ -178,7 +313,9 @@ function getDocuments() {
         type: row[3].toString(),
         dept: row[4].toString(),
         fileUrl: row[5] ? row[5].toString() : null,
-        fileId: row[6] ? row[6].toString() : null
+        fileId: row[6] ? row[6].toString() : null,
+        status: row[7] ? row[7].toString() : 'Pending',
+        approvedBy: row[8] ? row[8].toString() : ''
       });
     }
     
@@ -197,7 +334,7 @@ function getOrCreateTrashSheet(ss) {
   let trashSheet = ss.getSheetByName('Trash');
   if (!trashSheet) {
     trashSheet = ss.insertSheet('Trash');
-    trashSheet.appendRow(['DID', 'Name', 'Date', 'Type', 'Department', 'FileURL', 'FileID', 'DeletedAt']);
+    trashSheet.appendRow(['DID', 'Name', 'Date', 'Type', 'Department', 'FileURL', 'FileID', 'DeletedAt', 'Status', 'ApprovedBy']);
   }
   return trashSheet;
 }
@@ -215,9 +352,9 @@ function softDeleteRow(ss, mainSheet, trashSheet, docId, fileId) {
     if (currentId === docId || formattedCurrentId === docId) {
       const row = data[i];
       const deletedAt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MMM-yyyy HH:mm");
-      trashSheet.appendRow([row[0], row[1], row[2], row[3], row[4], row[5] || '', row[6] || '', deletedAt]);
+      trashSheet.appendRow([row[0], row[1], row[2], row[3], row[4], row[5] || '', row[6] || '', deletedAt, row[7] || 'Pending', row[8] || '']);
       mainSheet.deleteRow(i + 1);
-      return true;
+      return formattedCurrentId + ' - ' + row[1];
     }
   }
   return false;
@@ -232,7 +369,10 @@ function deleteDocument(docId, fileId, pass) {
     const ss = SpreadsheetApp.openById(SHEET_ID);
     const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
     const trashSheet = getOrCreateTrashSheet(ss);
-    softDeleteRow(ss, sheet, trashSheet, docId, fileId);
+    const deletedLabel = softDeleteRow(ss, sheet, trashSheet, docId, fileId);
+    if (deletedLabel) {
+      sendTelegramAlert('🗑️ <b>ឯកសារត្រូវបានលុបទៅធុងសំរាម</b>\n• ' + deletedLabel);
+    }
     return { success: true, message: 'Document moved to Trash (can be restored).' };
   } catch (e) {
     return { success: false, message: 'Error deleting file: ' + e.message };
@@ -252,6 +392,9 @@ function bulkDeleteDocuments(items, pass) {
     (items || []).forEach(function(item) {
       if (softDeleteRow(ss, sheet, trashSheet, item.docId, item.fileId)) count++;
     });
+    if (count > 0) {
+      sendTelegramAlert('🗑️ <b>លុបឯកសារជាក្រុម</b>\n• ចំនួន ' + count + ' ឯកសារត្រូវបានផ្ទេរទៅធុងសំរាម។');
+    }
     return { success: true, message: count + ' document(s) moved to Trash.' };
   } catch (e) {
     return { success: false, message: 'Bulk delete error: ' + e.message };
@@ -318,8 +461,9 @@ function restoreDocument(docId, fileId, pass) {
       let formattedCurrentId = formatDID(currentId, data[i][4]);
       if (currentId === docId || formattedCurrentId === docId) {
         const row = data[i];
-        sheet.appendRow([row[0], row[1], row[2], row[3], row[4], row[5] || '', row[6] || '']);
+        sheet.appendRow([row[0], row[1], row[2], row[3], row[4], row[5] || '', row[6] || '', row[8] || 'Pending', row[9] || '']);
         trashSheet.deleteRow(i + 1);
+        sendTelegramAlert('♻️ <b>ស្ដារឯកសារឡើងវិញ</b>\n• ' + formattedCurrentId + ' - ' + row[1]);
         return { success: true, message: 'Document restored successfully!' };
       }
     }

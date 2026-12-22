@@ -19,28 +19,28 @@
     <!-- 1. Sticky Frosted Top Header Bar with Inline KPI Cards -->
     <header class="doc-top-navbar">
         <div class="kpi-grid">
-            <div class="kpi-card kpi-total">
+            <div class="kpi-card kpi-total kpi-active" id="kpi-card-total" onclick="filterByKPI('total')" title="ចុចដើម្បីបង្ហាញឯកសារទាំងអស់">
                 <div class="kpi-icon">📁</div>
                 <div class="kpi-info">
                     <span class="kpi-label">ឯកសារសរុប (Total)</span>
                     <strong class="kpi-value" id="count-total">0</strong>
                 </div>
             </div>
-            <div class="kpi-card kpi-in">
+            <div class="kpi-card kpi-in" id="kpi-card-in" onclick="filterByKPI('in')" title="ចុចដើម្បីបង្ហាញតែឯកសារចូល (In)">
                 <div class="kpi-icon">📥</div>
                 <div class="kpi-info">
                     <span class="kpi-label">ឯកសារចូល (In)</span>
                     <strong class="kpi-value" id="count-in">0</strong>
                 </div>
             </div>
-            <div class="kpi-card kpi-out">
+            <div class="kpi-card kpi-out" id="kpi-card-out" onclick="filterByKPI('out')" title="ចុចដើម្បីបង្ហាញតែឯកសារចេញ (Out)">
                 <div class="kpi-icon">📤</div>
                 <div class="kpi-info">
                     <span class="kpi-label">ឯកសារចេញ (Out)</span>
                     <strong class="kpi-value" id="count-out">0</strong>
                 </div>
             </div>
-            <div class="kpi-card kpi-month">
+            <div class="kpi-card kpi-month" id="kpi-card-month" onclick="filterByKPI('month')" title="ចុចដើម្បីបង្ហាញឯកសារខែនេះ">
                 <div class="kpi-icon">🗓️</div>
                 <div class="kpi-info">
                     <span class="kpi-label">ឯកសារថ្មីខែនេះ (This Month)</span>
@@ -49,6 +49,9 @@
             </div>
         </div>
         <div class="doc-nav-right">
+            <button id="telegram-btn" onclick="openTelegramModal()" class="btn-tg-nav" style="display: none;" title="កំណត់ការជូនដំណឹង Telegram">
+                ✈️ Telegram
+            </button>
             <button id="trash-btn" onclick="openTrashModal()" class="btn-trash-nav" style="display: none;" title="ធុងសំរាម & ស្ដារឯកសារឡើងវិញ">
                 🗑️ ធុងសំរាម <span id="trash-count-badge" class="trash-badge">0</span>
             </button>
@@ -122,6 +125,12 @@
                                     <option value="11">វិច្ឆិកា (Nov)</option>
                                     <option value="12">ធ្នូ (Dec)</option>
                                 </select>
+                                <select id="statusFilter" class="doc-sort-select" onchange="onSortOrFilterChange()" title="ស្ថានភាពអនុម័ត">
+                                    <option value="All">📌 ស្ថានភាពទាំងអស់</option>
+                                    <option value="Pending">⏳ រង់ចាំពិនិត្យ (Pending)</option>
+                                    <option value="Approved">✅ បានអនុម័ត (Approved)</option>
+                                    <option value="Rejected">❌ មិនអនុម័ត (Rejected)</option>
+                                </select>
                                 <select id="sortSelect" class="doc-sort-select" onchange="onSortOrFilterChange()" title="តម្រៀបតាម">
                                     <option value="date_desc">📅 ថ្មីបំផុត (Date ↓)</option>
                                     <option value="date_asc">📅 ចាស់បំផុត (Date ↑)</option>
@@ -156,6 +165,7 @@
                                     <th>Date</th>
                                     <th>Type</th>
                                     <th>Department</th>
+                                    <th>Status</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
@@ -223,6 +233,24 @@
                     <div class="form-group" style="flex: 2;">
                         <label>Document Name</label>
                         <input type="text" id="docName" placeholder="Title or subject" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>ស្ថានភាព (Status)</label>
+                        <select id="docStatus">
+                            <option value="Pending">⏳ រង់ចាំពិនិត្យ (Pending)</option>
+                            <option value="Approved">✅ បានអនុម័ត (Approved)</option>
+                            <option value="Rejected">❌ មិនអនុម័ត (Rejected)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>អនុម័តដោយ (Approved By)</label>
+                        <select id="docApprovedBy">
+                            <option value="">-- មិនទាន់កំណត់ --</option>
+                            <option value="School Principal">នាយកសាលា (School Principal)</option>
+                            <option value="Department Head">ប្រធានផ្នែក (Department Head)</option>
+                        </select>
                     </div>
                 </div>
                 <div class="form-row">
@@ -308,6 +336,24 @@
                     </div>
                 </div>
                 <div class="form-row">
+                    <div class="form-group">
+                        <label>ស្ថានភាព (Status)</label>
+                        <select id="edit-docStatus">
+                            <option value="Pending">⏳ រង់ចាំពិនិត្យ (Pending)</option>
+                            <option value="Approved">✅ បានអនុម័ត (Approved)</option>
+                            <option value="Rejected">❌ មិនអនុម័ត (Rejected)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>អនុម័តដោយ (Approved By)</label>
+                        <select id="edit-docApprovedBy">
+                            <option value="">-- មិនទាន់កំណត់ --</option>
+                            <option value="School Principal">នាយកសាលា (School Principal)</option>
+                            <option value="Department Head">ប្រធានផ្នែក (Department Head)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
                     <div class="form-group" style="flex: 1;">
                         <label>Replace Attachment</label>
                         <input type="file" id="edit-docFile" class="file-input">
@@ -315,6 +361,30 @@
                 </div>
                 <div class="form-actions" style="justify-content: flex-end; margin-top: 1rem;">
                     <button type="submit" class="btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Telegram Settings Modal -->
+    <div id="telegramModal" class="doc-modal-overlay">
+        <div class="doc-modal-content" style="max-width: 480px; width: 95%;">
+            <button class="doc-modal-close" onclick="closeTelegramModal()">×</button>
+            <h3 style="color: #0284c7; margin-bottom: 0.4rem; font-size: 1.15rem;">✈️ កំណត់ការជូនដំណឹង Telegram</h3>
+            <p style="font-size: 0.8rem; color: #64748b; margin-bottom: 1rem;">ពេលបន្ថែម កែប្រែ អនុម័ត ឬលុបឯកសារ ប្រព័ន្ធនឹងផ្ញើសារទៅ Telegram ដោយស្វ័យប្រវត្តិ។</p>
+            <form id="telegram-form" class="doc-form" onsubmit="saveTelegramSettings(event)">
+                <div class="form-group" style="margin-bottom: 0.9rem;">
+                    <label>Telegram Bot Token</label>
+                    <input type="password" id="tg-bot-token" placeholder="ឧ. 123456789:ABCdef...">
+                    <small id="tg-token-hint" style="color:#64748b;font-size:0.74rem;"></small>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>Telegram Chat ID / Group ID</label>
+                    <input type="text" id="tg-chat-id" placeholder="ឧ. 123456789 ឬ -100..." required>
+                </div>
+                <div class="form-actions" style="justify-content: flex-end; gap: 0.6rem;">
+                    <button type="button" class="btn-print-report" onclick="saveTelegramSettings(event, true)">🔔 រក្សាទុក &amp; តេស្តផ្ញើ</button>
+                    <button type="submit" class="btn-primary">💾 រក្សាទុក</button>
                 </div>
             </form>
         </div>
