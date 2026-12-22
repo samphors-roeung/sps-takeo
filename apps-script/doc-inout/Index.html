@@ -89,6 +89,9 @@
                         <div class="list-header-top">
                             <h3>Registered Documents</h3>
                             <div class="list-header-actions">
+                                <button type="button" id="approve-all-pending-btn" onclick="approveAllPending()" class="btn-approve-all" style="display: none;" title="អនុម័តឯកសារ Pending ទាំងអស់ក្នុងតារាងនេះ">
+                                    ✅ Approve All Pending (<span id="pending-count-badge">0</span>)
+                                </button>
                                 <button type="button" onclick="printDocumentsReport()" class="btn-print-report" title="បោះពុម្ពរបាយការណ៍">
                                     🖨️ Print
                                 </button>
@@ -146,6 +149,8 @@
                     <div id="bulk-action-bar" class="bulk-action-bar" style="display: none;">
                         <span id="bulk-selected-text">បានជ្រើសរើស 0 ឯកសារ</span>
                         <div class="bulk-action-btns">
+                            <button type="button" id="bulk-approve-btn" class="btn-bulk-approve" style="display: none;" onclick="bulkUpdateStatus('Approved')">✅ Approve Selected</button>
+                            <button type="button" id="bulk-reject-btn" class="btn-bulk-reject" style="display: none;" onclick="bulkUpdateStatus('Rejected')">❌ Reject Selected</button>
                             <button type="button" class="btn-bulk-export" onclick="exportSelectedCSV()">📥 Export Selected</button>
                             <button type="button" class="btn-bulk-print" onclick="printSelectedReport()">🖨️ Print Selected</button>
                             <button type="button" id="bulk-delete-btn" class="btn-bulk-delete" style="display: none;" onclick="bulkDeleteSelected()">🗑️ Delete Selected</button>

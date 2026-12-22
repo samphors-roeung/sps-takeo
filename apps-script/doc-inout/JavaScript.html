@@ -14,6 +14,8 @@
             const trashBtn = document.getElementById('trash-btn');
             const tgBtn = document.getElementById('telegram-btn');
             const bulkDelBtn = document.getElementById('bulk-delete-btn');
+            const bulkAppBtn = document.getElementById('bulk-approve-btn');
+            const bulkRejBtn = document.getElementById('bulk-reject-btn');
             if (USER_ROLE === 'Admin') {
                 if (loginBtn) {
                     loginBtn.innerText = 'Log Out';
@@ -23,6 +25,8 @@
                 if (trashBtn) trashBtn.style.display = 'inline-flex';
                 if (tgBtn) tgBtn.style.display = 'inline-flex';
                 if (bulkDelBtn) bulkDelBtn.style.display = 'inline-block';
+                if (bulkAppBtn) bulkAppBtn.style.display = 'inline-block';
+                if (bulkRejBtn) bulkRejBtn.style.display = 'inline-block';
                 if (roleBadge) {
                     roleBadge.className = 'role-pill role-admin';
                     roleBadge.innerText = '🛡️ Admin';
@@ -37,6 +41,8 @@
                 if (trashBtn) trashBtn.style.display = 'none';
                 if (tgBtn) tgBtn.style.display = 'none';
                 if (bulkDelBtn) bulkDelBtn.style.display = 'none';
+                if (bulkAppBtn) bulkAppBtn.style.display = 'none';
+                if (bulkRejBtn) bulkRejBtn.style.display = 'none';
                 if (roleBadge) {
                     roleBadge.className = 'role-pill role-user';
                     roleBadge.innerText = '👤 Viewer';
@@ -381,6 +387,18 @@
             lastFiltered = filtered;
             renderPagination(filtered.length);
 
+            const appAllBtn = document.getElementById('approve-all-pending-btn');
+            const pendingBadge = document.getElementById('pending-count-badge');
+            const pendingList = filtered.filter(d => (d.status || 'Pending') === 'Pending');
+            if (appAllBtn && pendingBadge) {
+                if (USER_ROLE === 'Admin' && pendingList.length > 0) {
+                    pendingBadge.innerText = pendingList.length;
+                    appAllBtn.style.display = 'inline-block';
+                } else {
+                    appAllBtn.style.display = 'none';
+                }
+            }
+
             tbody.innerHTML = '';
 
             if (filtered.length === 0) {
@@ -547,6 +565,47 @@
         window.printSelectedReport = function() {
             const list = documents.filter(d => selectedDocIds.has(d.id));
             openPrintWindow(list, `ឯកសារដែលបានជ្រើសរើស (${list.length})`);
+        };
+
+        window.bulkUpdateStatus = function(newStatus) {
+            if (USER_ROLE !== 'Admin') return;
+            const ids = Array.from(selectedDocIds);
+            if (ids.length === 0) return;
+            const approver = prompt(`បញ្ជាក់អ្នក${newStatus === 'Approved' ? 'អនុម័ត' : 'បដិសេធ'}សម្រាប់ ${ids.length} ឯកសារ៖`, 'School Principal');
+            if (approver === null) return;
+            showToast(`កំពុងប្តូរស្ថានភាព ${ids.length} ឯកសារ...`);
+            google.script.run
+                .withSuccessHandler((res) => {
+                    if (res.success) {
+                        selectedDocIds.clear();
+                        showToast(res.message);
+                        loadDocuments();
+                    } else alert(res.message);
+                })
+                .withFailureHandler((err) => alert('Error: ' + err.message))
+                .bulkUpdateDocumentStatus(ids, newStatus, approver.trim() || 'School Principal', ADMIN_PASS);
+        };
+
+        window.approveAllPending = function() {
+            if (USER_ROLE !== 'Admin') return;
+            const pendingIds = lastFiltered.filter(d => (d.status || 'Pending') === 'Pending').map(d => d.id);
+            if (pendingIds.length === 0) {
+                alert('មិនមានឯកសារ Pending ទេ!');
+                return;
+            }
+            const approver = prompt(`តើអ្នកពិតជាចង់អនុម័តឯកសារ Pending ទាំងអស់ (${pendingIds.length} ឯកសារ) មែនទេ?\nបញ្ជាក់អ្នកអនុម័ត៖`, 'School Principal');
+            if (approver === null) return;
+            showToast(`កំពុងអនុម័ត ${pendingIds.length} ឯកសារ...`);
+            google.script.run
+                .withSuccessHandler((res) => {
+                    if (res.success) {
+                        selectedDocIds.clear();
+                        showToast(res.message);
+                        loadDocuments();
+                    } else alert(res.message);
+                })
+                .withFailureHandler((err) => alert('Error: ' + err.message))
+                .bulkUpdateDocumentStatus(pendingIds, 'Approved', approver.trim() || 'School Principal', ADMIN_PASS);
         };
 
         window.bulkDeleteSelected = function() {

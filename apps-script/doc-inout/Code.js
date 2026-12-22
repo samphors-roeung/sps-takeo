@@ -233,6 +233,36 @@ function updateDocumentStatus(docId, status, approvedBy, pass) {
   }
 }
 
+function bulkUpdateDocumentStatus(docIds, status, approvedBy, pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') {
+    throw new Error('Permission denied.');
+  }
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+    const data = sheet.getDataRange().getValues();
+    const idSet = {};
+    (docIds || []).forEach(function(id) { idSet[String(id)] = true; });
+    let count = 0;
+
+    for (let i = 1; i < data.length; i++) {
+      let currentId = data[i][0].toString();
+      let formattedCurrentId = formatDID(currentId, data[i][4]);
+      if (idSet[currentId] || idSet[formattedCurrentId]) {
+        sheet.getRange(i + 1, 8, 1, 2).setValues([[status, approvedBy || '']]);
+        count++;
+      }
+    }
+    if (count > 0) {
+      sendTelegramAlert('✅ <b>បច្ចុប្បន្នភាពស្ថានភាពជាក្រុម</b>\n• ចំនួន: <b>' + count + '</b> ឯកសារ\n• ស្ថានភាព: <b>' + status + '</b>' + (approvedBy ? '\n• អនុម័តដោយ: ' + approvedBy : ''));
+    }
+    return { success: true, message: 'Updated ' + count + ' document(s) to ' + status + '.' };
+  } catch (e) {
+    return { success: false, message: 'Bulk status error: ' + e.message };
+  }
+}
+
 function sendTelegramAlert(message) {
   try {
     const props = PropertiesService.getScriptProperties();
