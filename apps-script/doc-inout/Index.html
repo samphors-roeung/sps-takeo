@@ -26,6 +26,9 @@
             </div>
         </div>
         <div class="doc-nav-right">
+            <button id="trash-btn" onclick="openTrashModal()" class="btn-trash-nav" style="display: none;" title="ធុងសំរាម & ស្ដារឯកសារឡើងវិញ">
+                🗑️ ធុងសំរាម <span id="trash-count-badge" class="trash-badge">0</span>
+            </button>
             <span id="role-status-badge" class="role-pill role-user">👤 Viewer</span>
             <button id="login-btn" onclick="handleLogin()" class="doc-login-btn">Log In (Admin)</button>
         </div>
@@ -92,6 +95,9 @@
                         <div class="list-header-top">
                             <h3>Registered Documents</h3>
                             <div class="list-header-actions">
+                                <button type="button" onclick="printDocumentsReport()" class="btn-print-report" title="បោះពុម្ពរបាយការណ៍">
+                                    🖨️ Print
+                                </button>
                                 <button type="button" onclick="exportDocumentsCSV()" class="btn-export-csv" title="ទាញយកជា Excel / CSV">
                                     📥 Export Excel / CSV
                                 </button>
@@ -110,6 +116,21 @@
                                 <select id="yearFilter" class="doc-sort-select" onchange="onSortOrFilterChange()" title="ជ្រើសរើសឆ្នាំ">
                                     <option value="All">📅 ឆ្នាំទាំងអស់ (All Years)</option>
                                 </select>
+                                <select id="monthFilter" class="doc-sort-select" onchange="onSortOrFilterChange()" title="ជ្រើសរើសខែ">
+                                    <option value="All">🗓️ ខែទាំងអស់ (All Months)</option>
+                                    <option value="01">មករា (Jan)</option>
+                                    <option value="02">កុម្ភៈ (Feb)</option>
+                                    <option value="03">មីនា (Mar)</option>
+                                    <option value="04">មេសា (Apr)</option>
+                                    <option value="05">ឧសភា (May)</option>
+                                    <option value="06">មិថុនា (Jun)</option>
+                                    <option value="07">កក្កដា (Jul)</option>
+                                    <option value="08">សីហា (Aug)</option>
+                                    <option value="09">កញ្ញា (Sep)</option>
+                                    <option value="10">តុលា (Oct)</option>
+                                    <option value="11">វិច្ឆិកា (Nov)</option>
+                                    <option value="12">ធ្នូ (Dec)</option>
+                                </select>
                                 <select id="sortSelect" class="doc-sort-select" onchange="onSortOrFilterChange()" title="តម្រៀបតាម">
                                     <option value="date_desc">📅 ថ្មីបំផុត (Date ↓)</option>
                                     <option value="date_asc">📅 ចាស់បំផុត (Date ↑)</option>
@@ -121,10 +142,24 @@
                         </div>
                     </div>
 
+                    <!-- Bulk Selection Bar -->
+                    <div id="bulk-action-bar" class="bulk-action-bar" style="display: none;">
+                        <span id="bulk-selected-text">បានជ្រើសរើស 0 ឯកសារ</span>
+                        <div class="bulk-action-btns">
+                            <button type="button" class="btn-bulk-export" onclick="exportSelectedCSV()">📥 Export Selected</button>
+                            <button type="button" class="btn-bulk-print" onclick="printSelectedReport()">🖨️ Print Selected</button>
+                            <button type="button" id="bulk-delete-btn" class="btn-bulk-delete" style="display: none;" onclick="bulkDeleteSelected()">🗑️ Delete Selected</button>
+                            <button type="button" class="btn-bulk-clear" onclick="clearSelection()">✖️ បោះបង់</button>
+                        </div>
+                    </div>
+
                     <div class="table-scroll-wrap">
                         <table class="modern-table doc-table">
                             <thead>
                                 <tr>
+                                    <th style="width: 36px; text-align: center;">
+                                        <input type="checkbox" id="selectAllDocs" onchange="toggleSelectAll(this.checked)" title="ជ្រើសរើសទាំងអស់ក្នុងទំព័រនេះ">
+                                    </th>
                                     <th>DID</th>
                                     <th>Name</th>
                                     <th>Date</th>
@@ -291,6 +326,18 @@
                     <button type="submit" class="btn-primary">Save Changes</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Trash & Restore Modal -->
+    <div id="trashModal" class="doc-modal-overlay">
+        <div class="doc-modal-content" style="max-width: 780px; width: 95%;">
+            <button class="doc-modal-close" onclick="closeTrashModal()">×</button>
+            <h3 style="color: #dc2626; margin-bottom: 0.4rem; font-size: 1.2rem;">🗑️ ធុងសំរាម &amp; ស្ដារឯកសារ (Trash &amp; Restore)</h3>
+            <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 1rem;">ឯកសារដែលបានលុបត្រូវបានរក្សាទុកទីនេះ។ លោកគ្រូអាចចុច <strong>♻️ Restore</strong> ដើម្បីទាញយកមកវិញទាំងក្នុងតារាង និង Google Drive។</p>
+            <div id="trash-list-body" style="max-height: 400px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px;">
+                <div style="padding: 2rem; text-align: center; color: #64748b;">កំពុងទាញយកទិន្នន័យ...</div>
+            </div>
         </div>
     </div>
 

@@ -193,39 +193,162 @@ function getDocuments() {
   }
 }
 
+function getOrCreateTrashSheet(ss) {
+  let trashSheet = ss.getSheetByName('Trash');
+  if (!trashSheet) {
+    trashSheet = ss.insertSheet('Trash');
+    trashSheet.appendRow(['DID', 'Name', 'Date', 'Type', 'Department', 'FileURL', 'FileID', 'DeletedAt']);
+  }
+  return trashSheet;
+}
+
+function softDeleteRow(ss, mainSheet, trashSheet, docId, fileId) {
+  if (fileId) {
+    try {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    } catch (e) {}
+  }
+  const data = mainSheet.getDataRange().getValues();
+  for (let i = data.length - 1; i >= 1; i--) {
+    let currentId = data[i][0].toString();
+    let formattedCurrentId = formatDID(currentId, data[i][4]);
+    if (currentId === docId || formattedCurrentId === docId) {
+      const row = data[i];
+      const deletedAt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd-MMM-yyyy HH:mm");
+      trashSheet.appendRow([row[0], row[1], row[2], row[3], row[4], row[5] || '', row[6] || '', deletedAt]);
+      mainSheet.deleteRow(i + 1);
+      return true;
+    }
+  }
+  return false;
+}
+
 function deleteDocument(docId, fileId, pass) {
   const role = getUserRole(pass);
   if (role !== 'Admin') {
     throw new Error('Permission denied: Only Admins can delete documents.');
   }
-  
   try {
-    // 1. Delete from Drive
-    if (fileId) {
-      try {
-        DriveApp.getFileById(fileId).setTrashed(true);
-      } catch (e) {
-        // File might not exist or already be trashed
-      }
-    }
-    
-    // 2. Delete from Google Sheet
     const ss = SpreadsheetApp.openById(SHEET_ID);
     const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
-    const data = sheet.getDataRange().getValues();
-    
+    const trashSheet = getOrCreateTrashSheet(ss);
+    softDeleteRow(ss, sheet, trashSheet, docId, fileId);
+    return { success: true, message: 'Document moved to Trash (can be restored).' };
+  } catch (e) {
+    return { success: false, message: 'Error deleting file: ' + e.message };
+  }
+}
+
+function bulkDeleteDocuments(items, pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') {
+    throw new Error('Permission denied: Only Admins can delete documents.');
+  }
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+    const trashSheet = getOrCreateTrashSheet(ss);
+    let count = 0;
+    (items || []).forEach(function(item) {
+      if (softDeleteRow(ss, sheet, trashSheet, item.docId, item.fileId)) count++;
+    });
+    return { success: true, message: count + ' document(s) moved to Trash.' };
+  } catch (e) {
+    return { success: false, message: 'Bulk delete error: ' + e.message };
+  }
+}
+
+function getTrashedDocuments(pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') return [];
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const trashSheet = ss.getSheetByName('Trash');
+    if (!trashSheet) return [];
+    const data = trashSheet.getDataRange().getValues();
+    const list = [];
     for (let i = 1; i < data.length; i++) {
+      let row = data[i];
+      if (!row[0]) continue;
+      let docDate = row[2];
+      try {
+        let dateObj = (docDate instanceof Date) ? docDate : new Date(docDate);
+        docDate = !isNaN(dateObj.getTime())
+          ? Utilities.formatDate(dateObj, Session.getScriptTimeZone(), "dd-MMM-yyyy")
+          : docDate.toString();
+      } catch (e) {
+        docDate = docDate.toString();
+      }
+      list.push({
+        rawId: row[0].toString(),
+        id: formatDID(row[0], row[4]),
+        name: row[1].toString(),
+        date: docDate,
+        type: row[3].toString(),
+        dept: row[4].toString(),
+        fileUrl: row[5] ? row[5].toString() : null,
+        fileId: row[6] ? row[6].toString() : null,
+        deletedAt: row[7] ? row[7].toString() : ''
+      });
+    }
+    return list.reverse();
+  } catch (e) {
+    return [];
+  }
+}
+
+function restoreDocument(docId, fileId, pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') {
+    throw new Error('Permission denied: Only Admins can restore documents.');
+  }
+  try {
+    if (fileId) {
+      try {
+        DriveApp.getFileById(fileId).setTrashed(false);
+      } catch (e) {}
+    }
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+    const trashSheet = ss.getSheetByName('Trash');
+    if (!trashSheet) return { success: false, message: 'Trash is empty.' };
+    const data = trashSheet.getDataRange().getValues();
+    for (let i = data.length - 1; i >= 1; i--) {
       let currentId = data[i][0].toString();
       let formattedCurrentId = formatDID(currentId, data[i][4]);
-      
       if (currentId === docId || formattedCurrentId === docId) {
-        sheet.deleteRow(i + 1); // +1 because sheet rows are 1-indexed
-        break;
+        const row = data[i];
+        sheet.appendRow([row[0], row[1], row[2], row[3], row[4], row[5] || '', row[6] || '']);
+        trashSheet.deleteRow(i + 1);
+        return { success: true, message: 'Document restored successfully!' };
       }
     }
-    
-    return { success: true, message: 'Document deleted successfully.' };
-  } catch(e) {
-    return { success: false, message: 'Error deleting file: ' + e.message };
+    return { success: false, message: 'Document not found in Trash.' };
+  } catch (e) {
+    return { success: false, message: 'Restore failed: ' + e.message };
+  }
+}
+
+function permanentDeleteDocument(docId, pass) {
+  const role = getUserRole(pass);
+  if (role !== 'Admin') {
+    throw new Error('Permission denied.');
+  }
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const trashSheet = ss.getSheetByName('Trash');
+    if (!trashSheet) return { success: false, message: 'Trash is empty.' };
+    const data = trashSheet.getDataRange().getValues();
+    for (let i = data.length - 1; i >= 1; i--) {
+      let currentId = data[i][0].toString();
+      let formattedCurrentId = formatDID(currentId, data[i][4]);
+      if (currentId === docId || formattedCurrentId === docId) {
+        trashSheet.deleteRow(i + 1);
+        return { success: true, message: 'Permanently deleted from Trash.' };
+      }
+    }
+    return { success: false, message: 'Item not found.' };
+  } catch (e) {
+    return { success: false, message: 'Error: ' + e.message };
   }
 }
