@@ -16,13 +16,36 @@
 </head>
 <body>
 
-    <!-- 1. Sticky Frosted Top Header Bar -->
+    <!-- 1. Sticky Frosted Top Header Bar with Inline KPI Cards -->
     <header class="doc-top-navbar">
-        <div class="doc-nav-left">
-            <img src="https://lh3.googleusercontent.com/d/1PoR7-o5Ea4QstFQ2QLcw0WHuV6dKA480" alt="SPS Logo" class="doc-nav-logo">
-            <div>
-                <div class="doc-nav-title">ប្រព័ន្ធគ្រប់គ្រងឯកសារ ចេញ-ចូល</div>
-                <div class="doc-nav-subtitle">Document In &amp; Out • Sovannaphumi School 25</div>
+        <div class="kpi-grid">
+            <div class="kpi-card kpi-total">
+                <div class="kpi-icon">📁</div>
+                <div class="kpi-info">
+                    <span class="kpi-label">ឯកសារសរុប (Total)</span>
+                    <strong class="kpi-value" id="count-total">0</strong>
+                </div>
+            </div>
+            <div class="kpi-card kpi-in">
+                <div class="kpi-icon">📥</div>
+                <div class="kpi-info">
+                    <span class="kpi-label">ឯកសារចូល (In)</span>
+                    <strong class="kpi-value" id="count-in">0</strong>
+                </div>
+            </div>
+            <div class="kpi-card kpi-out">
+                <div class="kpi-icon">📤</div>
+                <div class="kpi-info">
+                    <span class="kpi-label">ឯកសារចេញ (Out)</span>
+                    <strong class="kpi-value" id="count-out">0</strong>
+                </div>
+            </div>
+            <div class="kpi-card kpi-month">
+                <div class="kpi-icon">🗓️</div>
+                <div class="kpi-info">
+                    <span class="kpi-label">ឯកសារថ្មីខែនេះ (This Month)</span>
+                    <strong class="kpi-value" id="count-month">0</strong>
+                </div>
             </div>
         </div>
         <div class="doc-nav-right">
@@ -57,38 +80,6 @@
             </aside>
 
             <div class="staff-main-content">
-                <!-- 2. KPI Summary Cards -->
-                <div class="kpi-grid">
-                    <div class="kpi-card kpi-total">
-                        <div class="kpi-icon">📁</div>
-                        <div class="kpi-info">
-                            <span class="kpi-label">ឯកសារសរុប (Total)</span>
-                            <strong class="kpi-value" id="count-total">0</strong>
-                        </div>
-                    </div>
-                    <div class="kpi-card kpi-in">
-                        <div class="kpi-icon">📥</div>
-                        <div class="kpi-info">
-                            <span class="kpi-label">ឯកសារចូល (In)</span>
-                            <strong class="kpi-value" id="count-in">0</strong>
-                        </div>
-                    </div>
-                    <div class="kpi-card kpi-out">
-                        <div class="kpi-icon">📤</div>
-                        <div class="kpi-info">
-                            <span class="kpi-label">ឯកសារចេញ (Out)</span>
-                            <strong class="kpi-value" id="count-out">0</strong>
-                        </div>
-                    </div>
-                    <div class="kpi-card kpi-month">
-                        <div class="kpi-icon">🗓️</div>
-                        <div class="kpi-info">
-                            <span class="kpi-label">ឯកសារថ្មីខែនេះ (This Month)</span>
-                            <strong class="kpi-value" id="count-month">0</strong>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Document List -->
                 <div class="doc-list-container" id="doc-list-container">
                     <div class="list-header">
