@@ -49,6 +49,9 @@
             </div>
         </div>
         <div class="doc-nav-right">
+            <button id="pwd-btn" onclick="openChangePwdModal()" class="btn-tg-nav" style="display: none; background:#f8fafc; color:#334155; border-color:#cbd5e1;" title="ប្តូរលេខសម្ងាត់ Admin">
+                🔑 Password
+            </button>
             <button id="telegram-btn" onclick="openTelegramModal()" class="btn-tg-nav" style="display: none;" title="កំណត់ការជូនដំណឹង Telegram">
                 ✈️ Telegram
             </button>
@@ -272,7 +275,7 @@
     </div>
 
     <!-- Preview Document Modal -->
-    <div id="previewDocModal" class="doc-modal-overlay">
+    <div id="previewDocModal" class="doc-modal-overlay" oncontextmenu="return false;">
         <div class="doc-modal-content preview-modal-box">
             <button class="doc-modal-close" onclick="closePreviewModal()">×</button>
             <h3 id="preview-modal-title" style="color: var(--primary); margin-bottom: 0.3rem; font-size: 1.05rem; padding-right: 1.5rem;">Document Preview</h3>
@@ -281,7 +284,8 @@
                 <span id="preview-meta-date"></span> •
                 <span id="preview-meta-dept"></span>
             </div>
-            <div id="mock-pdf-viewer" class="mock-pdf-viewer" style="flex: 1; background: #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; border: 1.5px solid #cbd5e1; overflow: hidden; position: relative;">
+            <div id="mock-pdf-viewer" class="mock-pdf-viewer" style="flex: 1; background: #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; border: 1.5px solid #cbd5e1; overflow: hidden; position: relative; user-select: none;">
+                <div class="preview-watermark">Sovannaphumi School 25 • Confidential</div>
                 <div id="preview-fallback">
                     <div style="font-size: 2.5rem; margin-bottom: 0.6rem; opacity: 0.8; text-align: center;">📄</div>
                     <h4 style="color: var(--secondary); font-size: 0.95rem; margin-bottom: 0.3rem; text-align: center;">មិនមានឯកសារភ្ជាប់</h4>
@@ -366,6 +370,28 @@
                 </div>
                 <div class="form-actions" style="justify-content: flex-end; margin-top: 1rem;">
                     <button type="submit" class="btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change Admin Password Modal -->
+    <div id="changePwdModal" class="doc-modal-overlay">
+        <div class="doc-modal-content" style="max-width: 420px; width: 95%;">
+            <button class="doc-modal-close" onclick="closeChangePwdModal()">×</button>
+            <h3 style="color: #004b99; margin-bottom: 0.4rem; font-size: 1.15rem;">🔑 ប្តូរលេខសម្ងាត់ Admin</h3>
+            <p style="font-size: 0.8rem; color: #64748b; margin-bottom: 1rem;">លេខសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៦ តួអក្សរ និងត្រូវបានរក្សាទុកដោយសុវត្ថិភាពក្នុង Google Apps Script។</p>
+            <form class="doc-form" onsubmit="submitChangePassword(event)">
+                <div class="form-group" style="margin-bottom: 0.8rem;">
+                    <label>លេខសម្ងាត់ថ្មី (New Password)</label>
+                    <input type="password" id="new-admin-pwd" minlength="6" placeholder="យ៉ាងតិច ៦ តួអក្សរ" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>បញ្ជាក់លេខសម្ងាត់ថ្មី (Confirm Password)</label>
+                    <input type="password" id="confirm-admin-pwd" minlength="6" placeholder="វាយម្តងទៀត" required>
+                </div>
+                <div class="form-actions" style="justify-content: flex-end;">
+                    <button type="submit" class="btn-primary">💾 រក្សាទុកលេខសម្ងាត់</button>
                 </div>
             </form>
         </div>

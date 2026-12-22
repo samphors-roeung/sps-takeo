@@ -52,8 +52,47 @@ const ADMIN_EMAILS = [
 // Custom Admin Password for the "Log In" button
 const ADMIN_PASSWORD = 'admin'; // អ្នកអាចប្តូរលេខសម្ងាត់នៅទីនេះបាន
 
+function getStoredAdminPassword() {
+  const propPass = PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD');
+  return propPass ? propPass : ADMIN_PASSWORD;
+}
+
 function verifyPassword(pass) {
-  return pass === ADMIN_PASSWORD;
+  const cache = CacheService.getScriptCache();
+  const lockUntil = Number(cache.get('login_lock_until') || 0);
+  const now = Date.now();
+  if (lockUntil > now) {
+    const mins = Math.ceil((lockUntil - now) / 60000);
+    return { ok: false, locked: true, minutesLeft: mins, message: 'ប្រព័ន្ធត្រូវបានចាក់សោបណ្តោះអាសន្ន។ សូមរង់ចាំ ' + mins + ' នាទីទៀត!' };
+  }
+
+  if (pass === getStoredAdminPassword()) {
+    cache.remove('login_fail_count');
+    cache.remove('login_lock_until');
+    sendTelegramAlert('🔐 <b>Admin Login ជោគជ័យ</b>\nមានការចូលប្រើប្រាស់ប្រព័ន្ធឯកសារចេញ-ចូល។');
+    return { ok: true };
+  }
+
+  const fails = Number(cache.get('login_fail_count') || 0) + 1;
+  cache.put('login_fail_count', String(fails), 900);
+  if (fails >= 5) {
+    cache.put('login_lock_until', String(now + 15 * 60 * 1000), 900);
+    sendTelegramAlert('🚨 <b>ព្រមានសុវត្ថិភាព!</b>\nមានអ្នកព្យាយាមវាយលេខសម្ងាត់ Admin ខុស ៥ ដងជាប់គ្នា! ប្រព័ន្ធត្រូវបានចាក់សោ ១៥ នាទី។');
+    return { ok: false, locked: true, minutesLeft: 15, message: 'វាយខុស ៥ ដង! ប្រព័ន្ធត្រូវបានចាក់សោ ១៥ នាទី។' };
+  }
+  return { ok: false, locked: false, attemptsLeft: 5 - fails, message: 'លេខសម្ងាត់មិនត្រឹមត្រូវ! (នៅសល់ ' + (5 - fails) + ' ដង)' };
+}
+
+function changeAdminPassword(oldPass, newPass) {
+  if (getUserRole(oldPass) !== 'Admin') {
+    throw new Error('Permission denied.');
+  }
+  if (!newPass || String(newPass).trim().length < 6) {
+    return { success: false, message: 'លេខសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៦ តួអក្សរ!' };
+  }
+  PropertiesService.getScriptProperties().setProperty('ADMIN_PASSWORD', String(newPass).trim());
+  sendTelegramAlert('🔑 <b>លេខសម្ងាត់ Admin ត្រូវបានផ្លាស់ប្តូរ</b>ដោយជោគជ័យ។');
+  return { success: true, message: 'បានប្តូរលេខសម្ងាត់ Admin ជោគជ័យ!' };
 }
 
 /**
@@ -77,12 +116,10 @@ function formatDID(rawId, dept) {
 }
 
 function getUserRole(pass) {
-  if (pass === ADMIN_PASSWORD) return 'Admin';
+  if (pass && pass === getStoredAdminPassword()) return 'Admin';
   
   const email = Session.getActiveUser().getEmail();
-  
-  // If email matches the admin list, or if testing with an empty email (unauthenticated test), return 'Admin'.
-  if (ADMIN_EMAILS.indexOf(email) > -1 || email === "") { 
+  if (email && ADMIN_EMAILS.indexOf(email) > -1) { 
     return 'Admin'; 
   }
   return 'User';
@@ -109,13 +146,11 @@ function processDocumentUpload(docData, pass) {
     const data = docData.base64Data.split(',')[1]; 
     const blob = Utilities.newBlob(Utilities.base64Decode(data), docData.mimeType, docData.fileName);
     
-    // Create the file in the designated folder
+    // Create the file in the designated folder (keep Private — no public link)
     const file = folder.createFile(blob);
     fileUrl = file.getUrl();
     fileId = file.getId();
-    
-    // Optional: Allow anyone with the link to view (so standard users can preview/download)
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    try { file.setShareableByEditors(false); } catch (e) {}
   }
 
   try {
@@ -178,7 +213,7 @@ function updateDocument(docData, pass) {
           const rawData = docData.base64Data.split(',')[1];
           const blob = Utilities.newBlob(Utilities.base64Decode(rawData), docData.mimeType, docData.fileName);
           const file = folder.createFile(blob);
-          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          try { file.setShareableByEditors(false); } catch (e) {}
           fileUrl = file.getUrl();
           fileId = file.getId();
         }
@@ -310,8 +345,9 @@ function saveTelegramConfig(botToken, chatId, sendTest, pass) {
   return { success: true, message: 'Telegram settings saved!' };
 }
 
-function getDocuments() {
+function getDocuments(pass) {
   try {
+    const isAdmin = getUserRole(pass) === 'Admin';
     const ss = SpreadsheetApp.openById(SHEET_ID);
     const sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
     const data = sheet.getDataRange().getValues();
@@ -342,8 +378,8 @@ function getDocuments() {
         date: docDate,
         type: row[3].toString(),
         dept: row[4].toString(),
-        fileUrl: row[5] ? row[5].toString() : null,
-        fileId: row[6] ? row[6].toString() : null,
+        fileUrl: isAdmin && row[5] ? row[5].toString() : null,
+        fileId: isAdmin && row[6] ? row[6].toString() : null,
         status: row[7] ? row[7].toString() : 'Pending',
         approvedBy: row[8] ? row[8].toString() : ''
       });

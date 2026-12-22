@@ -5,7 +5,26 @@
         // Role Based Access Control (RBAC) & Login
         // ==========================================
         let USER_ROLE = 'User';
-        let ADMIN_PASS = localStorage.getItem('sps_admin_pass') || '';
+        let ADMIN_PASS = sessionStorage.getItem('sps_admin_pass') || '';
+        localStorage.removeItem('sps_admin_pass');
+        let inactivityTimer = null;
+
+        function resetInactivityTimer() {
+            if (inactivityTimer) clearTimeout(inactivityTimer);
+            if (USER_ROLE === 'Admin') {
+                inactivityTimer = setTimeout(() => {
+                    USER_ROLE = 'User';
+                    ADMIN_PASS = '';
+                    sessionStorage.removeItem('sps_admin_pass');
+                    syncAuthUI();
+                    loadDocuments();
+                    showToast('🔒 បាន Log Out អូតូដោយសារមិនមានសកម្មភាព ៣០ នាទី');
+                }, 30 * 60 * 1000);
+            }
+        }
+        ['click', 'keydown', 'mousemove', 'scroll'].forEach(evt => {
+            document.addEventListener(evt, resetInactivityTimer, { passive: true });
+        });
 
         function syncAuthUI() {
             const loginBtn = document.getElementById('login-btn');
@@ -13,6 +32,7 @@
             const roleBadge = document.getElementById('role-status-badge');
             const trashBtn = document.getElementById('trash-btn');
             const tgBtn = document.getElementById('telegram-btn');
+            const pwdBtn = document.getElementById('pwd-btn');
             const bulkDelBtn = document.getElementById('bulk-delete-btn');
             const bulkAppBtn = document.getElementById('bulk-approve-btn');
             const bulkRejBtn = document.getElementById('bulk-reject-btn');
@@ -24,6 +44,7 @@
                 if (addBtn) addBtn.style.display = 'inline-block';
                 if (trashBtn) trashBtn.style.display = 'inline-flex';
                 if (tgBtn) tgBtn.style.display = 'inline-flex';
+                if (pwdBtn) pwdBtn.style.display = 'inline-flex';
                 if (bulkDelBtn) bulkDelBtn.style.display = 'inline-block';
                 if (bulkAppBtn) bulkAppBtn.style.display = 'inline-block';
                 if (bulkRejBtn) bulkRejBtn.style.display = 'inline-block';
@@ -32,6 +53,7 @@
                     roleBadge.innerText = '🛡️ Admin';
                 }
                 refreshTrashCount();
+                resetInactivityTimer();
             } else {
                 if (loginBtn) {
                     loginBtn.innerText = 'Log In (Admin)';
@@ -40,6 +62,7 @@
                 if (addBtn) addBtn.style.display = 'none';
                 if (trashBtn) trashBtn.style.display = 'none';
                 if (tgBtn) tgBtn.style.display = 'none';
+                if (pwdBtn) pwdBtn.style.display = 'none';
                 if (bulkDelBtn) bulkDelBtn.style.display = 'none';
                 if (bulkAppBtn) bulkAppBtn.style.display = 'none';
                 if (bulkRejBtn) bulkRejBtn.style.display = 'none';
@@ -52,27 +75,29 @@
 
         window.handleLogin = function() {
             if (USER_ROLE === 'Admin') {
-                localStorage.removeItem('sps_admin_pass');
-                ADMIN_PASS = '';
-                USER_ROLE = 'User';
-                syncAuthUI();
-                renderTable();
-                showToast('Logged out successfully.');
+                if (confirm('Log out of Admin mode?')) {
+                    sessionStorage.removeItem('sps_admin_pass');
+                    ADMIN_PASS = '';
+                    USER_ROLE = 'User';
+                    syncAuthUI();
+                    loadDocuments();
+                    showToast('Logged out successfully.');
+                }
             } else {
                 let pass = prompt('សូមបញ្ចូលលេខសម្ងាត់ Admin (Enter Admin Password):');
-                if (pass) {
-                    showToast('Verifying...');
+                if (pass !== null) {
+                    showToast('កំពុងផ្ទៀងផ្ទាត់...');
                     google.script.run
-                        .withSuccessHandler((isValid) => {
-                            if (isValid) {
+                        .withSuccessHandler((res) => {
+                            if (res && res.ok) {
                                 ADMIN_PASS = pass;
-                                localStorage.setItem('sps_admin_pass', pass);
+                                sessionStorage.setItem('sps_admin_pass', pass);
                                 USER_ROLE = 'Admin';
                                 syncAuthUI();
-                                renderTable();
+                                loadDocuments();
                                 showToast('Logged in as Admin successfully.');
                             } else {
-                                alert('លេខសម្ងាត់មិនត្រឹមត្រូវទេ! (Incorrect password)');
+                                alert((res && res.message) ? res.message : 'លេខសម្ងាត់មិនត្រឹមត្រូវទេ!');
                             }
                         })
                         .withFailureHandler((err) => alert(err.message))
@@ -82,16 +107,16 @@
         };
 
         if (ADMIN_PASS) {
-            google.script.run.withSuccessHandler((isValid) => {
-                if (isValid) {
+            google.script.run.withSuccessHandler((role) => {
+                if (role === 'Admin') {
                     USER_ROLE = 'Admin';
                 } else {
-                    localStorage.removeItem('sps_admin_pass');
+                    sessionStorage.removeItem('sps_admin_pass');
                     ADMIN_PASS = '';
                 }
                 syncAuthUI();
-                renderTable();
-            }).verifyPassword(ADMIN_PASS);
+                loadDocuments();
+            }).getUserRole(ADMIN_PASS);
         } else {
             google.script.run
                 .withSuccessHandler((role) => {
@@ -181,9 +206,9 @@
                     renderTable();
                 })
                 .withFailureHandler((err) => {
-                    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem; color:#dc2626;">Error: ${err.message}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:2rem; color:#dc2626;">Error: ${err.message}</td></tr>`;
                 })
-                .getDocuments();
+                .getDocuments(ADMIN_PASS);
         }
 
         function updateCounts(deptDocs) {
@@ -456,11 +481,12 @@
                     <td><span class="status-badge ${stClass}" title="${stTitle}">${stIcon} ${st}</span></td>
                     <td>
                         <div class="action-btns">
-                            <button class="action-btn preview-btn" data-tooltip="មើល" title="មើល (View)" onclick="previewDoc('${doc.id}')">👁️</button>
+                            ${USER_ROLE === 'Admin' ? `<button class="action-btn preview-btn" data-tooltip="មើល" title="មើល (View)" onclick="previewDoc('${doc.id}')">👁️</button>` : ''}
                             ${(USER_ROLE === 'Admin' && st !== 'Approved') ? `<button class="action-btn approve-btn" data-tooltip="អនុម័ត" title="អនុម័ត (Approve)" onclick="quickApproveDoc('${doc.id}')">✅</button>` : ''}
                             ${USER_ROLE === 'Admin' ? `<button class="action-btn edit-btn" data-tooltip="កែសម្រួល" title="កែសម្រួល (Edit)" onclick="editDoc('${doc.id}')">✏️</button>` : ''}
-                            <button class="action-btn download-btn" data-tooltip="ទាញយក" title="ទាញយក (Download)" onclick="downloadDoc('${doc.id}')">⬇️</button>
+                            ${USER_ROLE === 'Admin' ? `<button class="action-btn download-btn" data-tooltip="ទាញយក" title="ទាញយក (Download)" onclick="downloadDoc('${doc.id}')">⬇️</button>` : ''}
                             ${USER_ROLE === 'Admin' ? `<button class="action-btn delete-btn" data-tooltip="លុប" title="លុប (Delete)" onclick="deleteDoc('${doc.id}', '${doc.fileId}')">🗑️</button>` : ''}
+                            ${USER_ROLE !== 'Admin' ? `<span style="font-size:0.72rem;color:#94a3b8;">🔒 Admin Only</span>` : ''}
                         </div>
                     </td>
                 `;
@@ -922,7 +948,46 @@
         const previewModal = document.getElementById('previewDocModal');
         let currentPreviewId = null;
 
+        window.openChangePwdModal = function() {
+            const modal = document.getElementById('changePwdModal');
+            if (!modal) return;
+            document.getElementById('new-admin-pwd').value = '';
+            document.getElementById('confirm-admin-pwd').value = '';
+            modal.classList.add('active');
+        };
+
+        window.closeChangePwdModal = function() {
+            const modal = document.getElementById('changePwdModal');
+            if (modal) modal.classList.remove('active');
+        };
+
+        window.submitChangePassword = function(e) {
+            e.preventDefault();
+            const np = document.getElementById('new-admin-pwd').value;
+            const cp = document.getElementById('confirm-admin-pwd').value;
+            if (np !== cp) {
+                alert('លេខសម្ងាត់ទាំងពីរមិនដូចគ្នាទេ!');
+                return;
+            }
+            showToast('កំពុងរក្សាទុកលេខសម្ងាត់ថ្មី...');
+            google.script.run
+                .withSuccessHandler((res) => {
+                    if (res.success) {
+                        ADMIN_PASS = np.trim();
+                        sessionStorage.setItem('sps_admin_pass', ADMIN_PASS);
+                        showToast(res.message);
+                        closeChangePwdModal();
+                    } else alert(res.message);
+                })
+                .withFailureHandler((err) => alert('Error: ' + err.message))
+                .changeAdminPassword(ADMIN_PASS, np);
+        };
+
         window.previewDoc = function (id) {
+            if (USER_ROLE !== 'Admin') {
+                alert('🔒 សូម Log In ជា Admin ដើម្បីមើលឯកសារ!');
+                return;
+            }
             const doc = documents.find(d => d.id === id);
             if (!doc) return;
             currentPreviewId = id;
@@ -1000,6 +1065,10 @@
         };
 
         window.downloadDoc = function (id) {
+            if (USER_ROLE !== 'Admin') {
+                alert('🔒 សូម Log In ជា Admin ដើម្បីទាញយកឯកសារ!');
+                return;
+            }
             const doc = documents.find(d => d.id === id);
             if (doc && doc.fileUrl) {
                 window.open(doc.fileUrl, '_blank');
