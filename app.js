@@ -6789,6 +6789,7 @@ window.openAdminLoginModal = function(defaultRole = null) {
       }
     }
 
+    modal.style.display = 'flex';
     modal.classList.add('active');
     setTimeout(() => { if (inp) inp.focus(); }, 150);
   }
