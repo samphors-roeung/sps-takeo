@@ -6830,12 +6830,60 @@ window.handleNavbarAdminClick = function() {
   }
 };
 
+function recordSecurityAuditLog(entry) {
+  try {
+    const logs = JSON.parse(localStorage.getItem('sps_security_audit_logs') || '[]');
+    logs.unshift({
+      time: new Date().toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' }),
+      iso: new Date().toISOString(),
+      role: entry.role || 'auto',
+      status: entry.status || 'UNKNOWN',
+      device: navigator.userAgent ? navigator.userAgent.slice(0, 120) : 'Unknown'
+    });
+    localStorage.setItem('sps_security_audit_logs', JSON.stringify(logs.slice(0, 100)));
+  } catch (e) {}
+}
+
+async function sendSecurityTelegramAlert(text) {
+  try {
+    const tg = (typeof getStoredTelegramConfig === 'function') ? getStoredTelegramConfig() : {};
+    if (typeof sendTelegramCloudNotification === 'function' && tg.chatId) {
+      const proxyResp = await sendTelegramCloudNotification(text, tg.chatId);
+      if (proxyResp && proxyResp.success) return proxyResp;
+    }
+    const activeToken = tg.token || '8842602873:AAEj6aKpsghfZSoglCbawMU4qwcbvooA4zs';
+    const chatId = tg.chatId || '1189835998';
+    if (activeToken && chatId) {
+      await fetch(`https://api.telegram.org/bot${encodeURIComponent(activeToken)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: text,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true
+        })
+      });
+    }
+  } catch (e) {}
+}
+
 window.handleAdminLoginSubmit = async function(event) {
   if (event && event.preventDefault) event.preventDefault();
   const pass = (document.getElementById('admin-password-input')?.value || '').trim();
   const selectedRole = document.getElementById('admin-role-select')?.value || 'auto';
   const errEl = document.getElementById('admin-login-error');
   if (errEl) errEl.style.display = 'none';
+
+  const lockUntil = Number(localStorage.getItem('sps_login_lock_until') || 0);
+  if (lockUntil > Date.now()) {
+    const minsLeft = Math.ceil((lockUntil - Date.now()) / 60000);
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.innerHTML = `<i class="fa-solid fa-lock"></i> ប្រព័ន្ធត្រូវបានចាក់សោបណ្តោះអាសន្ន! សូមរង់ចាំ ${minsLeft} នាទីទៀត។`;
+    }
+    return;
+  }
 
   if (!pass) return;
 
@@ -6877,6 +6925,16 @@ window.handleAdminLoginSubmit = async function(event) {
   }
 
   if (matchedRole) {
+    localStorage.removeItem('sps_login_fails');
+    localStorage.removeItem('sps_login_lock_until');
+    recordSecurityAuditLog({ role: matchedRole, status: 'SUCCESS' });
+    const roleInfoLog = DEPT_CREDENTIALS[matchedRole];
+    sendSecurityTelegramAlert(
+      `🔐 <b>Admin / Department Login ជោគជ័យ</b>\n` +
+      `• <b>គណនី៖</b> ${escapeTelegramHtml(roleInfoLog ? roleInfoLog.name : matchedRole)}\n` +
+      `• <b>ម៉ោង៖</b> ${new Date().toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' })}\n` +
+      `• <b>ឧបករណ៍៖</b> <code>${escapeTelegramHtml((navigator.userAgent || '').slice(0, 90))}</code>`
+    );
     sessionStorage.setItem('sps_active_role', matchedRole);
     sessionStorage.setItem('sps_admin_logged_in', 'true');
     closeAdminLoginModal();
@@ -6907,9 +6965,27 @@ window.handleAdminLoginSubmit = async function(event) {
       openFirebaseModal();
     }
   } else {
-    if (errEl) {
+    const fails = Number(localStorage.getItem('sps_login_fails') || 0) + 1;
+    localStorage.setItem('sps_login_fails', String(fails));
+    recordSecurityAuditLog({ role: selectedRole, status: `FAILED (${fails}/5)` });
+
+    if (fails >= 5) {
+      localStorage.setItem('sps_login_lock_until', String(Date.now() + 15 * 60 * 1000));
+      localStorage.setItem('sps_login_fails', '0');
+      sendSecurityTelegramAlert(
+        `🚨 <b>ព្រមានសុវត្ថិភាព! មានការប៉ុនប៉ងទាយលេខសម្ងាត់</b>\n` +
+        `• <b>ផ្នែកគោលដៅ៖</b> ${escapeTelegramHtml(selectedRole)}\n` +
+        `• <b>ចំនួនវាយខុស៖</b> ៥ ដងជាប់គ្នា (ចាក់សោ ១៥ នាទី)\n` +
+        `• <b>ម៉ោង៖</b> ${new Date().toLocaleString('km-KH', { timeZone: 'Asia/Phnom_Penh' })}\n` +
+        `• <b>ឧបករណ៍៖</b> <code>${escapeTelegramHtml((navigator.userAgent || '').slice(0, 90))}</code>`
+      );
+      if (errEl) {
+        errEl.style.display = 'block';
+        errEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i> វាយខុស ៥ ដងជាប់គ្នា! ប្រព័ន្ធត្រូវបានចាក់សោ ១៥ នាទី និងបានរាយការណ៍ទៅ Admin។';
+      }
+    } else if (errEl) {
       errEl.style.display = 'block';
-      errEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> លេខសម្ងាត់មិនត្រឹមត្រូវសម្រាប់ផ្នែកដែលបានជ្រើសរើសទេ!';
+      errEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> លេខសម្ងាត់មិនត្រឹមត្រូវសម្រាប់ផ្នែកដែលបានជ្រើសរើសទេ! (នៅសល់ ${5 - fails} ដង)`;
     }
   }
 };
