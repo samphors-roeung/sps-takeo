@@ -5446,9 +5446,7 @@ const DEPT_CREDENTIALS = {
     name: "KGE Kindergarten Admin",
     icon: "🧸",
     hashes: [
-      "ad358325b9dcfd73f06b7faa396de71e5dd9858f8bf122cbb52b772a113120f5",
-      "51bbf2a4672ddf7938c58b9cfd2b20d3cc42a10e3c0155184bea05c4ac19997e",
-      "50bfe57c0684bb2e99aaaf9438d6a45c2003fd343e3adb080c2cb60fce2f90be"
+      "b353023a9e3523bfe957b32687e960f9a2e530a866d7c10ea264c886e21340a1"
     ]
   },
   gep: {
