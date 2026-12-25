@@ -204,6 +204,9 @@ export default {
         }
 
         if (request.method === 'POST') {
+          if (!isAuthorized(request, env)) {
+            return new Response(JSON.stringify({ error: 'Unauthorized write operation' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
           const b = await request.json();
           const now = new Date().toISOString();
           await env.DB.prepare(`
@@ -259,6 +262,9 @@ export default {
         }
 
         if (request.method === 'POST') {
+          if (!isAuthorized(request, env)) {
+            return new Response(JSON.stringify({ error: 'Unauthorized write operation' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
           const b = await request.json();
           const now = new Date().toISOString();
           await env.DB.prepare(`
@@ -312,6 +318,9 @@ export default {
         }
 
         if (request.method === 'POST') {
+          if (!isAuthorized(request, env)) {
+            return new Response(JSON.stringify({ error: 'Unauthorized write operation' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
           const b = await request.json();
           const now = new Date().toISOString();
           await env.DB.prepare(`
@@ -361,6 +370,9 @@ export default {
         }
 
         if (request.method === 'POST') {
+          if (!isAuthorized(request, env)) {
+            return new Response(JSON.stringify({ error: 'Unauthorized write operation' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
           const b = await request.json();
           const now = new Date().toISOString();
           await env.DB.prepare(`
@@ -411,6 +423,9 @@ export default {
         }
 
         if (request.method === 'POST') {
+          if (!isAuthorized(request, env)) {
+            return new Response(JSON.stringify({ error: 'Unauthorized write operation' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
           const b = await request.json();
           const now = new Date().toISOString();
           await env.DB.prepare(`
@@ -532,6 +547,9 @@ export default {
         }
 
         if (request.method === 'POST') {
+          if (!isAuthorized(request, env)) {
+            return new Response(JSON.stringify({ error: 'Unauthorized write operation' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
           const b = await request.json();
           const now = new Date().toISOString();
           const id = String(b.id || ('event_' + Date.now())).trim();
