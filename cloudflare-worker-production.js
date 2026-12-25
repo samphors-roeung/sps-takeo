@@ -19,7 +19,7 @@ const DEPARTMENT_ROLES = {
   },
   kge_kg: {
     name: "KGE Kindergarten",
-    passwords: ["kgesec2026", "kgekp2026", "kge@kp2026"]
+    passwords: ["Kind@2026"]
   },
   gep: {
     name: "GEP English",
@@ -35,18 +35,29 @@ function isAuthorized(request, env) {
   const authHeader = request.headers.get('Authorization') || request.headers.get('X-SPS-Auth') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   const expected = env.API_SECRET_KEY || DEFAULT_API_KEY;
-  if (token === expected) return true;
-  if (!env.STRICT_AUTH) return true; // Graceful backward compatibility
-  return false;
+  return token === expected;
+}
+
+function getCorsHeaders(request) {
+  const origin = request.headers.get('Origin') || '';
+  const allowedOrigins = [
+    'https://sps-takeo.com',
+    'https://www.sps-takeo.com',
+    'https://sps-takeo.vercel.app'
+  ];
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  const allowOrigin = (allowedOrigins.includes(origin) || isLocal) ? origin : 'https://sps-takeo.com';
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-SPS-Auth',
+    'Vary': 'Origin'
+  };
 }
 
 export default {
   async fetch(request, env) {
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-SPS-Auth',
-    };
+    const corsHeaders = getCorsHeaders(request);
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders });
@@ -109,6 +120,12 @@ export default {
       // 2. SECURE TELEGRAM NOTIFICATION PROXY (/api/telegram_notify)
       // -------------------------------------------------------------
       if (path === '/api/telegram_notify' && request.method === 'POST') {
+        if (!isAuthorized(request, env)) {
+          return new Response(JSON.stringify({ success: false, message: 'Unauthorized' }), {
+            status: 401,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
         const body = await request.json().catch(() => ({}));
         const text = String(body.text || '').trim();
         const chatId = String(body.chat_id || env.TELEGRAM_CHAT_ID || DEFAULT_TG_CHAT_ID).trim();
@@ -143,6 +160,9 @@ export default {
       // 3. FILE UPLOAD TO CLOUDFLARE R2 STORAGE CDN
       // -------------------------------------------------------------
       if (path === '/api/upload' || (path === '/' && request.method === 'POST' && request.headers.get('content-type')?.includes('multipart/form-data'))) {
+        if (!isAuthorized(request, env)) {
+          return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
         const formData = await request.formData();
         const file = formData.get('file');
         const folder = formData.get('folder') || 'uploads';
